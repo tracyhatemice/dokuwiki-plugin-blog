@@ -1,7 +1,9 @@
 <?php
+
 /**
  * Options for the Blog Plugin
  */
+
 $conf['namespace']    = 'blog';       // default location for blog entries
 $conf['formposition'] = 'bottom';     // position of new entry form
 $conf['newentrytitle'] = '';          // Title text for the 'new entry' form
