@@ -18,9 +18,9 @@ class action_plugin_blog extends ActionPlugin
      */
     public function register(EventHandler $controller)
     {
-        $controller->register_hook('ACTION_ACT_PREPROCESS', 'BEFORE', $this, 'handle_act_preprocess', []);
-        $controller->register_hook('FEED_ITEM_ADD', 'BEFORE', $this, 'handle_feed_item');
-        $controller->register_hook('PARSER_CACHE_USE', 'BEFORE', $this, 'handle_cache');
+        $controller->register_hook('ACTION_ACT_PREPROCESS', 'BEFORE', $this, 'handleActPreprocess', []);
+        $controller->register_hook('FEED_ITEM_ADD', 'BEFORE', $this, 'handleFeedItem');
+        $controller->register_hook('PARSER_CACHE_USE', 'BEFORE', $this, 'handleCache');
     }
 
     /**
@@ -30,13 +30,13 @@ class action_plugin_blog extends ActionPlugin
      * @param Event $event
      * @param mixed $param
      */
-    public function handle_act_preprocess(Event $event, $param)
+    public function handleActPreprocess(Event $event, $param)
     {
         if (act_clean($event->data) !== 'newentry') {
             return; // nothing to do for us
         }
 
-        $event->data = $this->_handle_newEntry($event);
+        $event->data = $this->handleNewEntry($event);
     }
 
     /**
@@ -47,7 +47,7 @@ class action_plugin_blog extends ActionPlugin
      *
      * @author Michael Klier <chi@chimeric.de>
      */
-    public function handle_feed_item(Event $event, $param)
+    public function handleFeedItem(Event $event, $param)
     {
         global $conf;
 
@@ -109,7 +109,7 @@ class action_plugin_blog extends ActionPlugin
      * @param Event $event
      * @return string
      */
-    public function _handle_newEntry(Event $event)
+    public function handleNewEntry(Event $event)
     {
         global $ID, $INFO, $INPUT;
 
@@ -127,7 +127,7 @@ class action_plugin_blog extends ActionPlugin
             return 'show';
         }
 
-        $newId = $this->_newEntryID($ns, $title);
+        $newId = $this->newEntryID($ns, $title);
         if ($newId === '' || $newId === $ns) {
             return 'show';
         }
@@ -156,7 +156,7 @@ class action_plugin_blog extends ActionPlugin
                 $data = ['id' => $ID, 'ns' => $ns, 'title' => $title];
                 // Apply replacements regardless if they have already been applied by DokuWiki in order to
                 // make custom replacements like @TITLE@ available in standard page templates.
-                $TEXT = $this->_pageTemplate($TEXT, $data);
+                $TEXT = $this->pageTemplate($TEXT, $data);
 
                 return 'preview';
             }
@@ -174,7 +174,7 @@ class action_plugin_blog extends ActionPlugin
      * @param array{id: string, ns: string, title: string} $data
      * @return string
      */
-    public function _pageTemplate($text, $data)
+    public function pageTemplate($text, $data)
     {
         global $INFO, $INPUT;
 
@@ -231,7 +231,7 @@ class action_plugin_blog extends ActionPlugin
      * @author  Michael Arlt <michael.arlt@sk-chwanstetten.de>
      * @author  Esther Brunner <wikidesign@gmail.com>
      */
-    public function _newEntryID($ns, $title)
+    public function newEntryID($ns, $title)
     {
         $dateprefix = (string)$this->getConf('dateprefix');
         if (str_starts_with($dateprefix, '<')) {
@@ -275,7 +275,7 @@ class action_plugin_blog extends ActionPlugin
      *
      * @author Michael Hamann <michael@content-space.de>
      */
-    public function handle_cache(Event $event, $params)
+    public function handleCache(Event $event, $params)
     {
         global $conf;
         /** @var CacheParser $cache */

@@ -110,9 +110,9 @@ class syntax_plugin_blog_autoarchive extends SyntaxPlugin
         }
 
         // display the archive overview
-        $cnt = $this->_buildTimeChooser($renderer, $entries, $now);
+        $cnt = $this->buildTimeChooser($renderer, $entries, $now);
 
-        $renderer->header($this->_posts($cnt, $m, $y), 2, $pos);
+        $renderer->header($this->posts($cnt, $m, $y), 2, $pos);
         $renderer->section_open(2);
 
         /** @var helper_plugin_pagelist $pagelist */
@@ -140,7 +140,7 @@ class syntax_plugin_blog_autoarchive extends SyntaxPlugin
      * @param string $now currently selected month ('YYYY-MM')
      * @return int number of posts for selected month
      */
-    public function _buildTimeChooser($R, $entries, $now)
+    public function buildTimeChooser($R, $entries, $now)
     {
         global $ID;
 
@@ -172,7 +172,7 @@ class syntax_plugin_blog_autoarchive extends SyntaxPlugin
                     $R->doc .= '<span class="cur">';
                 }
                 $R->doc .= '<a href="' . hsc(wl((string)$ID, ['blogarchive' => $ym], false, '&'))
-                    . '" class="wikilink1" title="' . hsc($this->_posts($cnt, (string)$m, (string)$y)) . '">';
+                    . '" class="wikilink1" title="' . hsc($this->posts($cnt, (string)$m, (string)$y)) . '">';
                 $R->doc .= hsc($this->getLang('month_' . $m));
                 $R->doc .= '</a>';
                 if ($ym === $now) {
@@ -198,7 +198,7 @@ class syntax_plugin_blog_autoarchive extends SyntaxPlugin
      * @param string $year
      * @return string
      */
-    public function _posts($num, $month, $year)
+    public function posts($num, $month, $year)
     {
         return sprintf(
             $this->getLang('autoarchive'),

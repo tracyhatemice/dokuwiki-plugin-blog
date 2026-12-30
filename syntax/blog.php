@@ -123,7 +123,7 @@ class syntax_plugin_blog_blog extends SyntaxPlugin
         if (!$entries) {
             if ((auth_quickaclcheck($ns . ':*') >= AUTH_CREATE) && ($mode === 'xhtml')) {
                 if ($formpos !== 'none') {
-                    $renderer->doc .= $this->_newEntryForm($ns, $newentrytitle);
+                    $renderer->doc .= $this->newEntryForm($ns, $newentrytitle);
                 }
             }
             return true; // nothing to display
@@ -150,7 +150,7 @@ class syntax_plugin_blog_blog extends SyntaxPlugin
         if ($mode === 'xhtml') {
             // show new entry form
             if ($perm_create && $formpos === 'top') {
-                $renderer->doc .= $this->_newEntryForm($ns, $newentrytitle);
+                $renderer->doc .= $this->newEntryForm($ns, $newentrytitle);
             }
 
             // get current section level
@@ -198,12 +198,12 @@ class syntax_plugin_blog_blog extends SyntaxPlugin
 
             // show older / newer entries links
             if ($pagingcontrols) {
-                $renderer->doc .= $this->_browseEntriesLinks($isMore, $first, $num);
+                $renderer->doc .= $this->browseEntriesLinks($isMore, $first, $num);
             }
 
             // show new entry form
             if ($perm_create && $formpos === 'bottom') {
-                $renderer->doc .= $this->_newEntryForm($ns, $newentrytitle);
+                $renderer->doc .= $this->newEntryForm($ns, $newentrytitle);
             }
         }
 
@@ -220,7 +220,7 @@ class syntax_plugin_blog_blog extends SyntaxPlugin
      * @param int $num
      * @return string
      */
-    public function _browseEntriesLinks($more, $first, $num)
+    public function browseEntriesLinks($more, $first, $num)
     {
         global $ID;
 
@@ -254,7 +254,7 @@ class syntax_plugin_blog_blog extends SyntaxPlugin
      * @param string $newentrytitle
      * @return string
      */
-    public function _newEntryForm($ns, $newentrytitle)
+    public function newEntryForm($ns, $newentrytitle)
     {
         global $lang;
         global $ID;

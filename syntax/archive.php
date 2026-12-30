@@ -171,7 +171,7 @@ class syntax_plugin_blog_archive extends SyntaxPlugin
 
         if ($mode === 'xhtml') {
             if ($this->getConf('showhistogram')) {
-                $alt_list = $this->_build_alternative_list($start, $end, $entries);
+                $alt_list = $this->buildAlternativeList($start, $end, $entries);
 
                 // Add histogram and posts list
                 $renderer->doc .= '<div class="level1">';
@@ -234,7 +234,7 @@ class syntax_plugin_blog_archive extends SyntaxPlugin
      * @param array<string, array<string, mixed>> $entries
      * @return string
      */
-    public function _build_alternative_list($start, $end, $entries)
+    public function buildAlternativeList($start, $end, $entries)
     {
         $current_year = '';
         $current_month = '';
@@ -287,7 +287,7 @@ class syntax_plugin_blog_archive extends SyntaxPlugin
             $list .= '</ul>' . DOKU_LF;
         }
 
-        $histogram = $this->_build_histogram($histogram_count, $histogram_higher);
+        $histogram = $this->buildHistogram($histogram_count, $histogram_higher);
 
         return $histogram . $list;
     }
@@ -299,7 +299,7 @@ class syntax_plugin_blog_archive extends SyntaxPlugin
      * @param int $histogram_higher
      * @return string
      */
-    public function _build_histogram($histogram_count, $histogram_higher)
+    public function buildHistogram($histogram_count, $histogram_higher)
     {
         if (empty($histogram_count)) {
             return '';

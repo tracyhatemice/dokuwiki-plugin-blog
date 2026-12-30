@@ -127,7 +127,7 @@ class BlogHardeningTest extends DokuWikiTest
         $INPUT->set('sectok', $aliceToken);
         $act = 'newentry';
         $event = new Event('ACTION_ACT_PREPROCESS', $act);
-        $action->handle_act_preprocess($event, null);
+        $action->handleActPreprocess($event, null);
         $this->assertSame('show', $event->data);
         $this->assertFalse(checklock('blog:get_attack'));
 
@@ -140,7 +140,7 @@ class BlogHardeningTest extends DokuWikiTest
         $_REQUEST = ['ns' => 'blog', 'title' => 'Csrf Attack', 'sectok' => $aliceToken];
         $act = 'newentry';
         $event = new Event('ACTION_ACT_PREPROCESS', $act);
-        $action->handle_act_preprocess($event, null);
+        $action->handleActPreprocess($event, null);
         $this->assertSame('show', $event->data);
         $this->assertFalse(checklock('blog:csrf_attack'));
 
@@ -152,7 +152,7 @@ class BlogHardeningTest extends DokuWikiTest
         $INPUT->post->set('title', '___');
         $act = 'newentry';
         $event = new Event('ACTION_ACT_PREPROCESS', $act);
-        $action->handle_act_preprocess($event, null);
+        $action->handleActPreprocess($event, null);
         $this->assertSame('show', $event->data);
         $conf['plugin']['blog'] = ['dateprefix' => ''];
         $action->loadConfig();
@@ -162,7 +162,7 @@ class BlogHardeningTest extends DokuWikiTest
         $INPUT->post->set('title', 'Alice Entry');
         $act = 'newentry';
         $event = new Event('ACTION_ACT_PREPROCESS', $act);
-        $action->handle_act_preprocess($event, null);
+        $action->handleActPreprocess($event, null);
         $this->assertSame('preview', $event->data);
         $this->assertSame('blog:alice_entry', $ID);
         unlock($ID);
@@ -179,7 +179,7 @@ class BlogHardeningTest extends DokuWikiTest
         $event = new Event('ACTION_ACT_PREPROCESS', $act);
 
         $run = $this->capturePhpErrors(static function () use ($action, $event): void {
-            $action->handle_act_preprocess($event, null);
+            $action->handleActPreprocess($event, null);
         });
 
         $this->assertSame([], $run['errors']);
@@ -199,27 +199,27 @@ class BlogHardeningTest extends DokuWikiTest
         // Empty dateprefix must NOT prepend $conf['dformat']
         $conf['plugin']['blog'] = ['dateprefix' => ''];
         $action->loadConfig();
-        $runEmpty = $this->capturePhpErrors(static fn() => $action->_newEntryID('blog', 'My Post'));
+        $runEmpty = $this->capturePhpErrors(static fn() => $action->newEntryID('blog', 'My Post'));
         $this->assertSame([], $runEmpty['errors']);
         $this->assertSame('blog:my_post', $runEmpty['result']);
 
         // Standard strftime-style prefix formatted cleanly without PHP 8.5 deprecation
         $conf['plugin']['blog'] = ['dateprefix' => '%Y-%m-'];
         $action->loadConfig();
-        $runPrefix = $this->capturePhpErrors(static fn() => $action->_newEntryID('blog', 'My Post'));
+        $runPrefix = $this->capturePhpErrors(static fn() => $action->newEntryID('blog', 'My Post'));
         $this->assertSame([], $runPrefix['errors']);
         $this->assertSame('blog:' . date('Y-m-') . 'my_post', $runPrefix['result']);
 
         // Academic-year '<month?prefix' format and malformed '<noquestionmark' must not warn
         $conf['plugin']['blog'] = ['dateprefix' => '<9?%y1-%y2:'];
         $action->loadConfig();
-        $runAcademic = $this->capturePhpErrors(static fn() => $action->_newEntryID('blog', 'My Post'));
+        $runAcademic = $this->capturePhpErrors(static fn() => $action->newEntryID('blog', 'My Post'));
         $this->assertSame([], $runAcademic['errors']);
         $this->assertMatchesRegularExpression('/^blog:\d{2}-\d{2}:my_post$/', $runAcademic['result']);
 
         $conf['plugin']['blog'] = ['dateprefix' => '<malformed'];
         $action->loadConfig();
-        $runMalformed = $this->capturePhpErrors(static fn() => $action->_newEntryID('blog', 'My Post'));
+        $runMalformed = $this->capturePhpErrors(static fn() => $action->newEntryID('blog', 'My Post'));
         $this->assertSame([], $runMalformed['errors']);
         $this->assertSame('blog:my_post', $runMalformed['result']);
     }
@@ -244,7 +244,7 @@ class BlogHardeningTest extends DokuWikiTest
             $data = ['item' => $item, 'ditem' => ['id' => 'blog:secret_draft']];
             $event = new Event('FEED_ITEM_ADD', $data);
             $runDraft = $this->capturePhpErrors(static function () use ($action, $event): void {
-                $action->handle_feed_item($event, null);
+                $action->handleFeedItem($event, null);
             });
             $this->assertSame([], $runDraft['errors']);
             $this->assertFalse($event->mayRunDefault());
@@ -253,7 +253,7 @@ class BlogHardeningTest extends DokuWikiTest
             $dataPub = ['item' => $item, 'ditem' => ['id' => 'blog:published_post']];
             $eventPub = new Event('FEED_ITEM_ADD', $dataPub);
             $runPub = $this->capturePhpErrors(static function () use ($action, $eventPub): void {
-                $action->handle_feed_item($eventPub, null);
+                $action->handleFeedItem($eventPub, null);
             });
             $this->assertSame([], $runPub['errors']);
             $this->assertTrue($eventPub->mayRunDefault());
@@ -262,7 +262,7 @@ class BlogHardeningTest extends DokuWikiTest
             $dataMedia = ['item' => $item, 'ditem' => ['id' => 'blog:photo.png', 'mode' => 'media']];
             $eventMedia = new Event('FEED_ITEM_ADD', $dataMedia);
             $runMedia = $this->capturePhpErrors(static function () use ($action, $eventMedia): void {
-                $action->handle_feed_item($eventMedia, null);
+                $action->handleFeedItem($eventMedia, null);
             });
             $this->assertSame([], $runMedia['errors']);
             $this->assertTrue($eventMedia->mayRunDefault());
@@ -276,14 +276,14 @@ class BlogHardeningTest extends DokuWikiTest
         }
         $unrenderedData = ['item' => (object)['link' => ''], 'ditem' => ['id' => 'blog:unrendered_draft']];
         $unrenderedEvent = new Event('FEED_ITEM_ADD', $unrenderedData);
-        $action->handle_feed_item($unrenderedEvent, null);
+        $action->handleFeedItem($unrenderedEvent, null);
         $this->assertFalse($unrenderedEvent->mayRunDefault());
 
         // URL fallback when ditem['id'] is absent works cleanly under userewrite = 0
         $conf['userewrite'] = 0;
         $fallbackData = ['item' => (object)['link' => 'https://example.org/doku.php?id=blog:secret_draft&rev=1']];
         $fallbackEvent = new Event('FEED_ITEM_ADD', $fallbackData);
-        $action->handle_feed_item($fallbackEvent, null);
+        $action->handleFeedItem($fallbackEvent, null);
         $this->assertFalse($fallbackEvent->mayRunDefault());
     }
 
@@ -311,14 +311,14 @@ class BlogHardeningTest extends DokuWikiTest
 
         $cache = new CacheParser('blog:archive', wikiFN('blog:archive'), 'xhtml');
         $event = new Event('PARSER_CACHE_USE', $cache);
-        $action->handle_cache($event, null);
+        $action->handleCache($event, null);
         $this->assertTrue(!empty($cache->depends['purge']));
 
         // Author (AUTH_CREATE) can reuse cache
         $AUTH_ACL = ["*\t@ALL\t4"];
         $cacheAuthor = new CacheParser('blog:archive', wikiFN('blog:archive'), 'xhtml');
         $eventAuthor = new Event('PARSER_CACHE_USE', $cacheAuthor);
-        $action->handle_cache($eventAuthor, null);
+        $action->handleCache($eventAuthor, null);
         $this->assertEmpty($cacheAuthor->depends['purge'] ?? false);
     }
 
@@ -498,7 +498,7 @@ class BlogHardeningTest extends DokuWikiTest
         /** @var syntax_plugin_blog_blog $syntax */
         $syntax = plugin_load('syntax', 'blog_blog');
 
-        $html = $syntax->_newEntryForm('blog"onclick="x', '<script>alert(1)</script>');
+        $html = $syntax->newEntryForm('blog"onclick="x', '<script>alert(1)</script>');
 
         $this->assertStringContainsString('id="blog__newentry_form"', $html);
         $this->assertStringContainsString('method="post"', $html);
@@ -510,7 +510,7 @@ class BlogHardeningTest extends DokuWikiTest
         $this->assertStringNotContainsString('value="blog"onclick="x"', $html);
 
         // Pagination links under userewrite=0 must encode '&' once (&amp;first=), never &amp;amp;first=
-        $links = $syntax->_browseEntriesLinks(true, 5, 5);
+        $links = $syntax->browseEntriesLinks(true, 5, 5);
         $this->assertStringContainsString('&amp;first=0', $links);
         $this->assertStringContainsString('&amp;first=10', $links);
         $this->assertStringNotContainsString('&amp;amp;', $links);
@@ -686,7 +686,7 @@ class BlogHardeningTest extends DokuWikiTest
         // max_months = 0 must not emit empty <p></p>
         $conf['plugin']['blog']['max_months'] = 0;
         $archive->loadConfig();
-        $this->assertSame('', $archive->_build_histogram(['2024-12' => 2], 2));
+        $this->assertSame('', $archive->buildHistogram(['2024-12' => 2], 2));
 
         // Empty namespace in metadata mode still sets purgefile_cache for future posts
         $handledEmptyNs = $archive->handle('{{archive>empty_blog_ns?*}}', DOKU_LEXER_SPECIAL, 0, $handler);

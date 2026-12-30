@@ -137,7 +137,7 @@ class helper_plugin_blog extends Plugin
             }
 
             // get a unique sortable key
-            $key = $this->_uniqueKey($key, $unique_keys_memoize);
+            $key = $this->uniqueKey($key, $unique_keys_memoize);
 
             $result[$key] = [
                 'id' => $id,
@@ -227,7 +227,7 @@ class helper_plugin_blog extends Plugin
      * @author    Ilya S. Lebedev <ilya@lebedev.net>
      * @author    Balazs Attila-Mihaly <x_at_y_or_z@yahoo.com>
      */
-    public function _uniqueKey($key, &$unique_keys_memoize)
+    public function uniqueKey($key, &$unique_keys_memoize)
     {
         // convert numeric keys to string
         if (is_numeric($key)) {
