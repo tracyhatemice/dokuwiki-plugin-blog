@@ -1,4 +1,9 @@
 <?php
+
+use dokuwiki\Extension\SyntaxPlugin;
+use dokuwiki\Form\Form;
+use dokuwiki\Parsing\Handler;
+
 /**
  * Blog Plugin: displays a number of recent entries from the blog subnamespace
  *
@@ -6,61 +11,97 @@
  * @author   Esther Brunner <wikidesign@gmail.com>
  * @author   Robert Rackl <wiki@doogie.de>
  */
+class syntax_plugin_blog_blog extends SyntaxPlugin
+{
+    /** @var array<string, bool> */
+    private array $included_pages = [];
 
-class syntax_plugin_blog_blog extends DokuWiki_Syntax_Plugin {
-    private $included_pages = array();
-
-    function getType() { return 'substition'; }
-    function getPType() { return 'block'; }
-    function getSort() { return 307; }
-
-    function connectTo($mode) {
-        $this->Lexer->addSpecialPattern('\{\{blog>.*?\}\}',$mode,'plugin_blog_blog');
+    /** @inheritDoc */
+    public function getType()
+    {
+        return 'substition';
     }
 
-    function handle($match, $state, $pos, Doku_Handler $handler) {
+    /** @inheritDoc */
+    public function getPType()
+    {
+        return 'block';
+    }
+
+    /** @inheritDoc */
+    public function getSort()
+    {
+        return 307;
+    }
+
+    /** @inheritDoc */
+    public function connectTo($mode)
+    {
+        $this->Lexer->addSpecialPattern('\{\{blog>.*?\}\}', $mode, 'plugin_blog_blog');
+    }
+
+    /** @inheritDoc */
+    public function handle($match, $state, $pos, Handler $handler)
+    {
         global $ID;
 
         $match = substr($match, 7, -2); // strip {{blog> from start and }} from end
-        list($match, $flags) = array_pad(explode('&', $match, 2), 2, null);
-        $flags =  explode('&', $flags);
-        array_unshift($flags, 'link'); // always make the first header of a blog entry a permalink (unless nolink is set)
-        list($match, $refine) = array_pad(explode(' ', $match, 2), 2, null);
-        list($ns, $num) = array_pad(explode('?', $match, 2), 2, null);
+        [$match, $flagStr] = array_pad(explode('&', $match, 2), 2, '');
+        $flags = $flagStr !== '' ? explode('&', $flagStr) : [];
+        // always make the first header of a blog entry a permalink (unless nolink is set)
+        array_unshift($flags, 'link');
+        [$match, $refine] = array_pad(explode(' ', $match, 2), 2, '');
+        [$ns, $num] = array_pad(explode('?', $match, 2), 2, '');
 
         if (!is_numeric($num)) {
             if (is_numeric($ns)) {
-                $num = $ns;
-                $ns  = '';
+                $num = (int)$ns;
+                $ns = '';
             } else {
                 $num = 5;
             }
+        } else {
+            $num = (int)$num;
+        }
+        $num = max(1, $num);
+
+        if ($ns === '') {
+            $ns = cleanID((string)$this->getConf('namespace'));
+        } elseif ($ns === '*' || $ns === ':') {
+            $ns = '';
+        } elseif ($ns === '.') {
+            $ns = getNS((string)$ID);
+        } else {
+            $ns = cleanID($ns);
         }
 
-        if ($ns == '') $ns = cleanID($this->getConf('namespace'));
-        elseif (($ns == '*') || ($ns == ':')) $ns = '';
-        elseif ($ns == '.') $ns = getNS($ID);
-        else $ns = cleanID($ns);
-
-        return array($ns, $num, $flags, $refine);
+        return [$ns, $num, $flags, $refine];
     }
 
-    function render($mode, Doku_Renderer $renderer, $data) {
+    /** @inheritDoc */
+    public function render($mode, Doku_Renderer $renderer, $data)
+    {
         global $INPUT;
 
-        list($ns, $num, $flags, $refine) = $data;
+        if (!is_array($data)) {
+            return false;
+        }
 
-        $first = $INPUT->int('first');
-        if (!is_numeric($first)) $first = 0;
+        [$ns, $num, $flags, $refine] = $data;
+        $num = max(1, (int)$num);
+        $first = max(0, $INPUT->int('first'));
 
         // get the blog entries for our namespace
-        /** @var helper_plugin_blog $my */
-        if ($my = plugin_load('helper', 'blog')) $entries = $my->getBlog($ns);
-        else return false;
+        /** @var helper_plugin_blog|null $my */
+        if ($my = plugin_load('helper', 'blog')) {
+            $entries = $my->getBlog($ns);
+        } else {
+            return false;
+        }
 
         // use tag refinements?
         if ($refine) {
-            /** @var helper_plugin_tag $tag */
+            /** @var helper_plugin_tag|null $tag */
             if (plugin_isdisabled('tag') || (!$tag = plugin_load('helper', 'tag'))) {
                 msg($this->getLang('missing_tagplugin'), -1);
             } else {
@@ -68,20 +109,22 @@ class syntax_plugin_blog_blog extends DokuWiki_Syntax_Plugin {
             }
         }
 
-        // Normalise flags
-        $blog_flags     = $my->getFlags($flags);
-        $formpos        = $blog_flags['formpos'];
-        $newentrytitle  = $blog_flags['newentrytitle'];
+        // Normalize flags
+        $blog_flags = $my->getFlags($flags);
+        $formpos = $blog_flags['formpos'];
+        $newentrytitle = $blog_flags['newentrytitle'];
         $pagingcontrols = $blog_flags['pagingcontrols'];
 
-        if ($mode == 'xhtml') {
+        if ($mode === 'xhtml') {
             // prevent caching to ensure the included pages are always fresh
             $renderer->nocache();
         }
 
         if (!$entries) {
-            if ((auth_quickaclcheck($ns.':*') >= AUTH_CREATE) && ($mode == 'xhtml')) {
-                if($formpos != 'none') $renderer->doc .= $this->_newEntryForm($ns, $newentrytitle);
+            if ((auth_quickaclcheck($ns . ':*') >= AUTH_CREATE) && ($mode === 'xhtml')) {
+                if ($formpos !== 'none') {
+                    $renderer->doc .= $this->_newEntryForm($ns, $newentrytitle);
+                }
             }
             return true; // nothing to display
         }
@@ -91,7 +134,7 @@ class syntax_plugin_blog_blog extends DokuWiki_Syntax_Plugin {
         $entries = array_slice($entries, $first, $num);
 
         // load the include helper plugin
-        /** @var helper_plugin_include $include */
+        /** @var helper_plugin_include|null $include */
         if (plugin_isdisabled('include') || (!$include = plugin_load('helper', 'include'))) {
             msg($this->getLang('missing_includeplugin'), -1);
             return false;
@@ -100,116 +143,144 @@ class syntax_plugin_blog_blog extends DokuWiki_Syntax_Plugin {
         // current section level
         $clevel = 0;
 
-        $perm_create = (auth_quickaclcheck($ns.':*') >= AUTH_CREATE);
-        $include_flags = $include->get_flags($flags);
+        $perm_create = (auth_quickaclcheck($ns . ':*') >= AUTH_CREATE);
+        $include_flags = $include->getFlags($flags);
+        $isInline = !empty($include_flags['inline']);
 
-        if ($mode == 'xhtml') {
+        if ($mode === 'xhtml') {
             // show new entry form
-            if ($perm_create && $formpos == 'top') {
+            if ($perm_create && $formpos === 'top') {
                 $renderer->doc .= $this->_newEntryForm($ns, $newentrytitle);
             }
 
             // get current section level
             preg_match_all('|<div class="level(\d)">|i', $renderer->doc, $matches, PREG_SET_ORDER);
-            $n = count($matches)-1;
-            if ($n > -1) $clevel = $matches[$n][1];
+            $n = count($matches) - 1;
+            if ($n > -1) {
+                $clevel = (int)$matches[$n][1];
+            }
 
             // close current section
-            if ($clevel && !$include_flags['inline']) $renderer->doc .= '</div>'.DOKU_LF;
-            $renderer->doc .= '<div class="hfeed">'.DOKU_LF;
+            if ($clevel && !$isInline) {
+                $renderer->doc .= '</div>' . DOKU_LF;
+            }
+            $renderer->doc .= '<div class="hfeed">' . DOKU_LF;
         }
-
 
         // now include the blog entries
         foreach ($entries as $entry) {
-            if ($mode == 'xhtml' || $mode == 'code') {
-                if(isset($entry['id']) && (auth_quickaclcheck($entry['id']) >= AUTH_READ)) {
+            if ($mode === 'xhtml' || $mode === 'code') {
+                if (isset($entry['id']) && (auth_quickaclcheck($entry['id']) >= AUTH_READ)) {
                     // prevent blog include loops
-                    if(!array_key_exists($entry['id'], $this->included_pages) || !$this->included_pages[$entry['id']]) {
+                    if (empty($this->included_pages[$entry['id']])) {
                         $this->included_pages[$entry['id']] = true;
-                        $renderer->nest($include->_get_instructions($entry['id'], '', 'page', $clevel, $include_flags));
-                        $this->included_pages[$entry['id']] = false;
+                        try {
+                            $renderer->nest(
+                                $include->getInstructions($entry['id'], '', 'page', $clevel, $include_flags)
+                            );
+                        } finally {
+                            $this->included_pages[$entry['id']] = false;
+                        }
                     }
                 }
-            } elseif ($mode == 'metadata') {
+            } elseif ($mode === 'metadata' && isset($entry['id']) && empty($entry['draft'])) {
                 /** @var Doku_Renderer_metadata $renderer */
                 $renderer->meta['relation']['haspart'][$entry['id']] = true;
             }
         }
 
-        if ($mode == 'xhtml') {
+        if ($mode === 'xhtml') {
             // resume the section
-            $renderer->doc .= '</div>'.DOKU_LF;
-            if ($clevel && !$include_flags['inline']) $renderer->doc .= '<div class="level'.$clevel.'">'.DOKU_LF;
+            $renderer->doc .= '</div>' . DOKU_LF;
+            if ($clevel && !$isInline) {
+                $renderer->doc .= '<div class="level' . $clevel . '">' . DOKU_LF;
+            }
 
             // show older / newer entries links
-            if ($pagingcontrols) $renderer->doc .= $this->_browseEntriesLinks($isMore, $first, $num);
+            if ($pagingcontrols) {
+                $renderer->doc .= $this->_browseEntriesLinks($isMore, $first, $num);
+            }
 
             // show new entry form
-            if ($perm_create && $formpos == 'bottom') {
+            if ($perm_create && $formpos === 'bottom') {
                 $renderer->doc .= $this->_newEntryForm($ns, $newentrytitle);
             }
         }
 
-        return in_array($mode, array('xhtml', 'metadata', 'code'));
+        return in_array($mode, ['xhtml', 'metadata', 'code'], true);
     }
 
     /* ---------- (X)HTML Output Functions ---------- */
 
     /**
-     * Displays links to older newer entries of the blog namespace
+     * Displays links to older / newer entries of the blog namespace
      *
-     * @param $more
-     * @param $first
-     * @param $num
+     * @param bool $more
+     * @param int $first
+     * @param int $num
      * @return string
      */
-    function _browseEntriesLinks($more, $first, $num) {
+    public function _browseEntriesLinks($more, $first, $num)
+    {
         global $ID;
 
         $ret = '';
-        $last = $first+$num;
+        $last = $first + $num;
         if ($first > 0) {
-            $first -= $num;
-            if ($first < 0) $first = 0;
-            $ret .= '<p class="centeralign">'.DOKU_LF.'<a href="'.wl($ID, 'first='.$first).'"'.
-                ' class="wikilink1">&lt;&lt; '.$this->getLang('newer').'</a>';
-            if ($more) $ret .= ' | ';
-            else $ret .= '</p>';
-        } else if ($more) {
-            $ret .= '<p class="centeralign">'.DOKU_LF;
+            $prev = max(0, $first - $num);
+            $ret .= '<p class="centeralign">' . DOKU_LF
+                . '<a href="' . hsc(wl($ID, ['first' => $prev], false, '&')) . '" class="wikilink1">'
+                . '&lt;&lt; ' . hsc($this->getLang('newer')) . '</a>';
+            if ($more) {
+                $ret .= ' | ';
+            } else {
+                $ret .= '</p>';
+            }
+        } elseif ($more) {
+            $ret .= '<p class="centeralign">' . DOKU_LF;
         }
         if ($more) {
-            $ret .= '<a href="'.wl($ID, 'first='.$last).'" class="wikilink1">'.
-                $this->getLang('older').' &gt;&gt;</a>'.DOKU_LF.'</p>'.DOKU_LF;
+            $ret .= '<a href="' . hsc(wl($ID, ['first' => $last], false, '&')) . '" class="wikilink1">'
+                . hsc($this->getLang('older')) . ' &gt;&gt;</a>' . DOKU_LF . '</p>' . DOKU_LF;
         }
         return $ret;
     }
 
     /**
      * Displays a form to enter the title of a new entry in the blog namespace
-     * and then open that page in the edit mode
+     * and then open that page in edit/preview mode
      *
-     * @param $ns
-     * @param $newentrytitle
+     * @param string $ns
+     * @param string $newentrytitle
      * @return string
      */
-    function _newEntryForm($ns, $newentrytitle) {
+    public function _newEntryForm($ns, $newentrytitle)
+    {
         global $lang;
         global $ID;
 
-        return '<div class="newentry_form">'.DOKU_LF.
-            '<form id="blog__newentry_form" method="post" action="'.script().'" accept-charset="'.$lang['encoding'].'">'.DOKU_LF.
-            DOKU_TAB.'<fieldset>'.DOKU_LF.
-            DOKU_TAB.DOKU_TAB.'<legend>'.hsc($newentrytitle).'</legend>'.DOKU_LF.
-            DOKU_TAB.DOKU_TAB.'<input type="hidden" name="id" value="'.$ID.'" />'.DOKU_LF.
-            DOKU_TAB.DOKU_TAB.'<input type="hidden" name="do" value="newentry" />'.DOKU_LF.
-            DOKU_TAB.DOKU_TAB.'<input type="hidden" name="ns" value="'.$ns.'" />'.DOKU_LF.
-            DOKU_TAB.DOKU_TAB.'<input class="edit" type="text" name="title" id="blog__newentry_title" size="40" tabindex="1" />'.DOKU_LF.
-            DOKU_TAB.DOKU_TAB.'<input class="button" type="submit" value="'.$lang['btn_create'].'" tabindex="2" />'.DOKU_LF.
-            DOKU_TAB.'</fieldset>'.DOKU_LF.
-            '</form>'.DOKU_LF.
-            '</div>'.DOKU_LF;
+        $form = new Form([
+            'id' => 'blog__newentry_form',
+            'method' => 'post',
+            'action' => wl((string)$ID, '', false, '&'),
+        ]);
+        $form->addFieldsetOpen((string)$newentrytitle);
+        $form->setHiddenField('id', (string)$ID);
+        $form->setHiddenField('do', 'newentry');
+        $form->setHiddenField('ns', (string)$ns);
+        $form->addTextInput('title')
+            ->id('blog__newentry_title')
+            ->addClass('edit')
+            ->attr('size', '40')
+            ->attr('tabindex', '1')
+            ->useInput(false);
+        $form->addButton('', (string)($lang['btn_create'] ?? 'Create'))
+            ->attr('type', 'submit')
+            ->addClass('button')
+            ->attr('tabindex', '2');
+        $form->addFieldsetClose();
+
+        return '<div class="newentry_form">' . DOKU_LF . $form->toHTML() . '</div>' . DOKU_LF;
     }
 }
 // vim:ts=4:sw=4:et:enc=utf-8:
