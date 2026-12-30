@@ -25,8 +25,7 @@ class helper_plugin_blog extends Plugin
      */
     public function getMethods()
     {
-        $result = [];
-        $result[] = [
+        return [[
             'name' => 'getBlog',
             'desc' => 'returns blog entries in reverse chronological order',
             'params' => [
@@ -34,14 +33,12 @@ class helper_plugin_blog extends Plugin
                 'number (optional)' => 'integer',
             ],
             'return' => ['pages' => 'array'],
-        ];
-        $result[] = [
+        ], [
             'name' => 'getFlags',
             'desc' => 'get values for flags, or defaults where not supplied',
             'params' => ['flags' => 'array'],
             'return' => ['flags' => 'array'],
-        ];
-        return $result;
+        ]];
     }
 
     /**
@@ -162,7 +159,7 @@ class helper_plugin_blog extends Plugin
         }
 
         if (is_numeric($num) && (int)$num >= 0) {
-            $result = array_slice($result, 0, (int)$num);
+            return array_slice($result, 0, (int)$num);
         }
 
         return $result;
@@ -182,7 +179,7 @@ class helper_plugin_blog extends Plugin
      */
     public function getFlags($setflags)
     {
-        $setflags = is_array($setflags) ? array_map('strval', $setflags) : [];
+        $setflags = is_array($setflags) ? array_map(strval(...), $setflags) : [];
         $flags = [];
 
         // Form Position
